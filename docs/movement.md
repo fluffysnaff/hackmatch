@@ -22,21 +22,17 @@ Auto sprint sets the local `PlayerController` sprint-state field immediately bef
 
 ## Spawn protection
 
-Disable own spawn protection mirrors the documented local deactivation effects: it hides `shieldObject` and clears the paired controller state at `+0x10C`. Both values are snapshotted before the first write and restored on disable, local-player replacement, session loss, or unload. The original transition RVA is not called because it also changes global presentation state and has unresolved dependencies.
+Disable own spawn protection hides `shieldObject` and clears the paired controller flag, `player_shield_state`. Hackmatch saves both values before the first write and restores them on disable, local-player replacement, session loss or unload. The full game transition also changes global presentation state, so Hackmatch leaves that function alone.
 
 ## Gravity and movement statistics
 
-Gravity control coordinates three layers that the game may consult:
+Gravity control changes Unity's scene-wide physics gravity vector and the local player's statistics whose keys contain `gravity`. No gravity sets both to zero. Custom gravity uses the configured vertical acceleration and its magnitude for the local statistics.
 
-- Unity's global physics gravity vector.
-- The local rigidbody's gravity flag and vertical velocity.
-- Movement-related entries in the player's runtime statistics dictionary.
-
-No-gravity mode clears the relevant effects. Custom-gravity mode applies the bounded configured value and uses frame delta time when adjusting vertical velocity. Other controller statistics are patched only when their semantic key identifies the intended movement or gravity property.
+This build exposes only the setter for `Rigidbody.useGravity`. Hackmatch cannot save the flag, so it leaves the flag and vertical velocity under game control. The Movement Graph still reads Rigidbody velocity.
 
 ## Restoration
 
-Before the first persistent write, Hackmatch records the original global gravity, Rigidbody gravity flag, spawn-shield state, and controller statistic values it touches. Disabling the relevant option restores those values. Losing the local player also triggers restoration so state does not leak across lobby or respawn transitions.
+Hackmatch saves the original gravity vector, spawn-shield state and controller statistic values before changing them. Disabling the relevant option or losing the local player triggers restoration.
 
 Unload performs an explicit final restoration before render resources and the DLL are released. Item values, movement state, statistic patches, and global gravity are returned to their saved values even if the menu options were still enabled.
 

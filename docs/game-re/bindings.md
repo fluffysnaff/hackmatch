@@ -1,45 +1,31 @@
 # Production binding inventory
 
-Supported game build: `24496548`. Current values live in [`game_offsets.h`](../../src/core/game_offsets.h). See the [migration evidence](2026-09-22-binding-update.md) for old/new addresses, exact signatures, and static versus runtime verification.
+[`game_offsets.h`](../../src/core/game_offsets.h) owns the build ID, method RVAs and field offsets. The [December update](2026-12-15-binding-update.md) records the changes and verification limits. These raw bindings require a matching installed build.
 
 ## Native methods
 
-| Constant in `game_offsets::methods` | Recovered function | Production use | Evidence | Mode |
-| --- | --- | --- | --- | --- |
-| `fire_primary_shot` | `PlayerController.FirePrimaryShot(PlayerController*, ShotInfo*, MethodInfo*)` | Scope eligible local primary-shot raycasts while preserving the original call | Matching metadata identity/ABI and native call chain | `HOOK_PRESERVE` |
-| `compute_weapon_spread` | `PlayerController.ComputeWeaponSpread(PlayerController*, MethodInfo*)` | Recompute spread after restoring item values | Matching metadata identity/ABI and exact native arithmetic | `CALL` |
-| `update_crosshair_spread` | `PlayerController.UpdateCrosshairSpreadLayout(PlayerController*, MethodInfo*)` | Refresh non-ADS crosshair presentation | Matching metadata identity/ABI and four transform-array writes | `CALL` |
-| `physics_raycast` | Unity `Physics.Raycast(Vector3, Vector3, float, int, int, MethodInfo*)` | Validate a redirected shot through the saved original | Exact generated overload signature | `CALL` |
-| `physics_raycast_all` | Unity `Physics.RaycastAll(Vector3, Vector3, float, int, int, MethodInfo*)` | Redirect direction only inside a local primary shot | Exact generated overload and its forwarding caller | `HOOK_PRESERVE` |
-| metadata | `PlayerController.Update(PlayerController*, MethodInfo*)` | Local per-frame feature integration | Resolved by metadata name; lifecycle contract | `HOOK_PRESERVE` |
+| Binding | Identity | Use | Mode |
+| --- | --- | --- | --- |
+| `fire_primary_shot` | `PlayerController` method taking `ItemInfo.ShotInfo` | Preserve the original invocation and scope nested queries to the local player | `HOOK_PRESERVE` |
+| `physics_raycast` | Five-argument `Physics.Raycast` returning `bool` | Validate a shot through the original function | `CALL` |
+| `physics_raycast_all` | Five-argument `Physics.RaycastAll` returning `RaycastHit[]` | Preserve the query outside the local shot scope | `HOOK_PRESERVE` |
 
-The Unity raycast RVAs and exact `RaycastHit` layout require runtime validation after every game update; the PlayerController decompile proves their role but not Unity ABI stability.
+Both Unity overloads take two `Vector3` values, a distance, a layer mask and a trigger policy. Their native signatures also carry the trailing method pointer. `PlayerController.Update` is resolved by name with zero managed arguments. Its mode remains `HOOK_PRESERVE`.
 
 ## Raw fields
 
-| Owner | Offset | Type / meaning | Feature | Evidence |
-| --- | ---: | --- | --- | --- |
-| `PlayerTeamOutline.identity` | `0x20` | player-data pointer | ESP name/team snapshot | Runtime-observed chain; weak static evidence |
-| player data | `0x20` | `Il2CppString*` name | ESP labels | Runtime-observed chain; weak static evidence |
-| `PlayerController` | `0x60` | `Item*[]` | spread and selected item | Start, Update, shot, spread bodies |
-| `PlayerController` | `0x108` | selected item index | spread and selected item | Start, Update, shot, spread bodies |
-| `PlayerController` | `0x10C` | paired shield/status bool | target filter and local shield disable | shield activation/deactivation bodies; gameplay authority unresolved |
-| `PlayerController` | `0x110` | stats dictionary | gravity/stat restoration | Start, Update, FixedUpdate; individual key semantics need runtime checks |
-| `PlayerController` | `0x11C` | smoothed local movement intent | collision-preserving speed | Update producer and FixedUpdate consumer |
-| `PlayerController` | `0x161` | ADS bool | spread and diagnostics | Update, shot, spread, crosshair bodies |
-| `PlayerController` | `0x164` | sprint state | auto sprint and diagnostics | Update plus set/clear helpers |
-| `PlayerController` | `0x98/0xA0/0xA8/0xB0` | crosshair transform arrays | spread presentation | crosshair layout body |
-| `PlayerController` | `0x180` | `Rigidbody*` | spread, movement, diagnostics | lifecycle, Update, FixedUpdate, shot bodies |
-| `PlayerController` | `0x208` | crosshair style index | spread presentation | crosshair layout body |
-| `PlayerController` | `0x280` | measured fixed-step speed | Movement Graph | FixedUpdate displacement calculation |
-| `Item` | `0x18` | item-definition pointer | spread precondition | shot and spread bodies |
+| Binding | Owner and type | Evidence |
+| --- | --- | --- |
+| `identity_player_data` | `MyceliumIdentity`, reference | The outline's `identity` field leads to the same player-data type as before |
+| `player_data_name` | Player data, managed string | Same string field in the referenced type. Confirm the displayed name in game |
+| `player_shield_state` | `PlayerController`, bool | The deactivation path clears the flag and hides `shieldObject` |
+| `player_stats` | `PlayerController`, `Dictionary<string, StatInfo>` | Both update loops read the dictionary. Check individual keys in game |
+| `player_movement` | `PlayerController`, `Vector3` | `Update` writes movement intent and `FixedUpdate` consumes it |
+| `player_sprinting` | `PlayerController`, bool | `Update` sets and clears it and reads it when choosing a movement statistic |
+| `player_measured_speed` | `PlayerController`, float | `FixedUpdate` divides displacement magnitude by the fixed time step |
 
-## Runtime ABI assumptions
+The item array, item definition, aiming state and spread inputs use named metadata. Crosshair transforms and the old style index have no production bindings.
 
-- IL2CPP boxed values start after `il2cpp::Object`; arrays use the local `il2cpp::Array::vector` declaration.
-- Managed strings use the local object, length, and UTF-16 character layout.
-- Stats traversal depends on the matching IL2CPP dictionary-entry layout.
-- Aim hit scanning depends on the matching Unity `RaycastHit` layout, including collider instance ID.
-- The metadata-resolved update hook reads `MethodInfo::methodPointer` from the local declaration.
+## Layout checks
 
-These assumptions are bindings even though they are represented as C++ layouts rather than constants. Validate them with matching metadata and controlled runtime observation before changing the supported build.
+Compare the generated object header, boxed payload, array bounds and data start, UTF-16 string prefix, dictionary prefix and entry layout, `MethodInfo` and every `RaycastHit` member with the C++ declarations. Recheck the two-word item counter representation separately. A matching layout cannot establish the lifetime of an object or the meaning of its live value.

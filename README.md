@@ -89,9 +89,9 @@ build_and_install.bat "C:\Program Files (x86)\Steam\steamapps\common\Redmatch 2"
 
 See the [installation guide](docs/installation.md) for full instructions and troubleshooting.
 
-At startup, Hackmatch compares Steam's installed build ID with the build recorded in `game_offsets.h`. A mismatch is reported in the menu and console but does not prevent startup. 
+This checkout targets Redmatch 2 Steam public build **27224601**. The [December compatibility record](docs/game-re/2026-12-15-binding-update.md) lists the offline checks and the remaining in-game tests.
 
-The current bindings target Steam public build **24496548**. See the [binding update record](docs/game-re/2026-09-22-binding-update.md) for verification details and remaining runtime checks.
+At startup, Hackmatch checks the installed Steam build ID. If it differs or cannot be read, the menu and console show a warning. Features that need raw game addresses stay disabled.
 
 <a id="controls"></a>
 

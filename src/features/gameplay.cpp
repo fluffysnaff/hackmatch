@@ -55,6 +55,8 @@ struct RaycastHit
     int collider;
 };
 
+static_assert(sizeof(RaycastHit) == 44 && offsetof(RaycastHit, collider) == 40);
+
 struct AimHitDistances
 {
     float wall = 0.0f;
@@ -500,58 +502,10 @@ void choose_shot_targets(AimTarget& best, const Vector3& origin, const Vector3& 
         probe->attempted = true;
 }
 
-float delta_time()
-{
-    static MethodInfo* get_delta_time =
-        il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Time", "get_deltaTime", 0);
-    il2cpp::Object* exception = nullptr;
-    float value = 0.0f;
-    if (boxed_value(il2cpp::runtime_invoke(get_delta_time, nullptr, nullptr, &exception), value) && !exception &&
-        value > 0.0f)
-    {
-        return value;
-    }
-    return 1.0f / 60.0f;
-}
-
 il2cpp::Object* player_rigidbody(il2cpp::Object* local)
 {
     static il2cpp::Class* rigidbody_class = il2cpp::klass("UnityEngine.PhysicsModule", "UnityEngine", "Rigidbody");
     return component(local, rigidbody_class);
-}
-
-MethodInfo* set_use_gravity_method()
-{
-    static MethodInfo* method =
-        il2cpp::method("UnityEngine.PhysicsModule", "UnityEngine", "Rigidbody", "set_useGravity", 1);
-    return method;
-}
-
-void set_rigidbody_bool(il2cpp::Object* rigidbody, MethodInfo* method, bool value)
-{
-    if (!rigidbody || !method)
-    {
-        return;
-    }
-
-    void* args[] = {&value};
-    il2cpp::Object* exception = nullptr;
-    il2cpp::runtime_invoke(method, rigidbody, args, &exception);
-}
-
-void set_rigidbody_velocity(il2cpp::Object* rigidbody, const Vector3& velocity)
-{
-    static MethodInfo* set_velocity =
-        il2cpp::method("UnityEngine.PhysicsModule", "UnityEngine", "Rigidbody", "set_velocity", 1);
-    if (!rigidbody || !set_velocity)
-    {
-        return;
-    }
-
-    Vector3 value = velocity;
-    void* args[] = {&value};
-    il2cpp::Object* exception = nullptr;
-    il2cpp::runtime_invoke(set_velocity, rigidbody, args, &exception);
 }
 
 bool rigidbody_velocity(il2cpp::Object* rigidbody, Vector3& velocity)
@@ -565,42 +519,6 @@ bool rigidbody_velocity(il2cpp::Object* rigidbody, Vector3& velocity)
 
     il2cpp::Object* exception = nullptr;
     return boxed_value(il2cpp::runtime_invoke(get_velocity, rigidbody, nullptr, &exception), velocity) && !exception;
-}
-
-il2cpp::Object*& movement_rigidbody()
-{
-    static il2cpp::Object* rigidbody = nullptr;
-    return rigidbody;
-}
-
-bool& original_use_gravity()
-{
-    static bool value = true;
-    return value;
-}
-
-bool& rigidbody_gravity_patched()
-{
-    static bool patched = false;
-    return patched;
-}
-
-void restore_movement_state()
-{
-    il2cpp::Object*& rigidbody = movement_rigidbody();
-    if (!unity_alive(rigidbody))
-    {
-        rigidbody = nullptr;
-        rigidbody_gravity_patched() = false;
-        return;
-    }
-
-    if (rigidbody_gravity_patched())
-    {
-        set_rigidbody_bool(rigidbody, set_use_gravity_method(), original_use_gravity());
-    }
-    rigidbody = nullptr;
-    rigidbody_gravity_patched() = false;
 }
 
 bool stat_fields(il2cpp::Object* stat, il2cpp::FieldInfo*& default_value, il2cpp::FieldInfo*& modifier,
@@ -663,9 +581,10 @@ StatPatch* stat_patch(il2cpp::Object* stat)
     {
         if (!patches[i].stat)
         {
+            if (!il2cpp::read_field(stat, modifier, &patches[i].modifier) ||
+                !il2cpp::read_field(stat, offset, &patches[i].offset))
+                return nullptr;
             patches[i].stat = stat;
-            il2cpp::read_field(stat, modifier, &patches[i].modifier);
-            il2cpp::read_field(stat, offset, &patches[i].offset);
             return &patches[i];
         }
     }
@@ -832,8 +751,10 @@ void set_physics_gravity(Vector3 gravity)
     if (!patched)
     {
         il2cpp::Object* exception = nullptr;
-        boxed_value(il2cpp::runtime_invoke(get_gravity, nullptr, nullptr, &exception), original_physics_gravity());
-        patched = !exception;
+        il2cpp::Object* value = il2cpp::runtime_invoke(get_gravity, nullptr, nullptr, &exception);
+        if (exception || !boxed_value(value, original_physics_gravity()))
+            return;
+        patched = true;
     }
 
     void* args[] = {&gravity};
@@ -856,8 +777,9 @@ void restore_physics_gravity()
         void* args[] = {&gravity};
         il2cpp::Object* exception = nullptr;
         il2cpp::runtime_invoke(set_gravity, nullptr, args, &exception);
+        if (!exception)
+            physics_gravity_patched() = false;
     }
-    physics_gravity_patched() = false;
 }
 
 il2cpp::Object* current_local_player()
@@ -876,62 +798,15 @@ void apply_movement_features(const MovementSettings& movement, il2cpp::Object* l
 {
     if (!any_movement_feature_enabled(movement))
     {
-        restore_movement_state();
         restore_stat_patches(true);
         restore_physics_gravity();
         return;
     }
 
+    // This build strips the Rigidbody.useGravity getter. Leave the flag under game control.
     apply_controller_stat_patches(movement, local);
-    if (movement.no_gravity)
-    {
-        set_physics_gravity({0.0f, 0.0f, 0.0f});
-    }
-    else if (movement.custom_gravity)
-    {
-        set_physics_gravity({0.0f, feature_limits::gravity(movement.gravity), 0.0f});
-    }
-    else
-    {
-        restore_physics_gravity();
-    }
-
-    il2cpp::Object* rigidbody = player_rigidbody(local);
-    if (!rigidbody)
-    {
-        return;
-    }
-    if (movement_rigidbody() != rigidbody)
-        restore_movement_state();
-    movement_rigidbody() = rigidbody;
-    if (!rigidbody_gravity_patched())
-    {
-        static MethodInfo* get_use_gravity =
-            il2cpp::method("UnityEngine.PhysicsModule", "UnityEngine", "Rigidbody", "get_useGravity", 0);
-        if (get_use_gravity)
-        {
-            il2cpp::Object* exception = nullptr;
-            rigidbody_gravity_patched() =
-                boxed_value(il2cpp::runtime_invoke(get_use_gravity, rigidbody, nullptr, &exception),
-                            original_use_gravity()) &&
-                !exception;
-        }
-    }
-    if (!rigidbody_gravity_patched())
-        return;
-
-    set_rigidbody_bool(rigidbody, set_use_gravity_method(), !movement.no_gravity);
-
-    Vector3 velocity{};
-    if (!rigidbody_velocity(rigidbody, velocity))
-    {
-        return;
-    }
-    if (movement.custom_gravity && !movement.no_gravity)
-    {
-        velocity.y += feature_limits::gravity(movement.gravity) * delta_time();
-        set_rigidbody_velocity(rigidbody, velocity);
-    }
+    const float gravity = movement.no_gravity ? 0.0f : feature_limits::gravity(movement.gravity);
+    set_physics_gravity({0.0f, gravity, 0.0f});
 }
 
 il2cpp::Object*& patched_shield()
@@ -1067,55 +942,6 @@ bool set_camera_fov(il2cpp::Object* camera, float value)
     il2cpp::Object* exception = nullptr;
     il2cpp::runtime_invoke(set_field_of_view, camera, args, &exception);
     return !exception;
-}
-
-void* verified_game_method(std::uintptr_t rva)
-{
-    if (!raw_bindings_compatible())
-        return nullptr;
-    HMODULE game_assembly = GetModuleHandleW(L"GameAssembly.dll");
-    return game_assembly ? reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(game_assembly) + rva) : nullptr;
-}
-
-void refresh_local_spread(il2cpp::Object* player)
-{
-    using Refresh = void (*)(il2cpp::Object*, const MethodInfo*);
-    if (!raw_bindings_compatible())
-        return;
-    if (!player ||
-        !*reinterpret_cast<il2cpp::Object**>(reinterpret_cast<char*>(player) + game_offsets::fields::player_rigidbody))
-        return;
-    il2cpp::Array* items =
-        *reinterpret_cast<il2cpp::Array**>(reinterpret_cast<char*>(player) + game_offsets::fields::player_items);
-    const auto selected =
-        *reinterpret_cast<std::uint32_t*>(reinterpret_cast<char*>(player) + game_offsets::fields::player_selected_item);
-    if (!items || selected >= items->size())
-        return;
-    il2cpp::Object* item = items->at(selected);
-    if (!item || !*reinterpret_cast<il2cpp::Object**>(reinterpret_cast<char*>(item) + game_offsets::fields::item_info))
-        return;
-
-    Refresh compute = reinterpret_cast<Refresh>(verified_game_method(game_offsets::methods::compute_weapon_spread));
-    if (!compute)
-        return;
-    compute(player, nullptr);
-    if (*reinterpret_cast<bool*>(reinterpret_cast<char*>(player) + game_offsets::fields::player_ads))
-        return;
-
-    const auto style = *reinterpret_cast<std::uint32_t*>(reinterpret_cast<char*>(player) +
-                                                         game_offsets::fields::player_crosshair_style);
-    const std::ptrdiff_t offsets[] = {
-        game_offsets::fields::player_crosshair_left, game_offsets::fields::player_crosshair_right,
-        game_offsets::fields::player_crosshair_up, game_offsets::fields::player_crosshair_down};
-    for (std::ptrdiff_t offset : offsets)
-    {
-        il2cpp::Array* transforms = *reinterpret_cast<il2cpp::Array**>(reinterpret_cast<char*>(player) + offset);
-        if (!transforms || style >= transforms->size() || !transforms->at(style))
-            return;
-    }
-    Refresh crosshair = reinterpret_cast<Refresh>(verified_game_method(game_offsets::methods::update_crosshair_spread));
-    if (crosshair)
-        crosshair(player, nullptr);
 }
 
 void apply_player_features(const AppSettings& config, il2cpp::Object* local)
@@ -1281,13 +1107,11 @@ void Gameplay::after_player_update(il2cpp::Object* player)
                 *reinterpret_cast<Vector3*>(reinterpret_cast<char*>(player) + game_offsets::fields::player_movement);
             diagnostics_.measured_speed = *reinterpret_cast<float*>(reinterpret_cast<char*>(player) +
                                                                     game_offsets::fields::player_measured_speed);
-            diagnostics_.ads =
-                *reinterpret_cast<bool*>(reinterpret_cast<char*>(player) + game_offsets::fields::player_ads);
+            static il2cpp::FieldInfo* ads = il2cpp::field(game().player_controller(), "ads");
             diagnostics_.sprinting =
                 *reinterpret_cast<bool*>(reinterpret_cast<char*>(player) + game_offsets::fields::player_sprinting);
-            diagnostics_.velocity = {};
-            rigidbody_velocity(player_rigidbody(player), diagnostics_.velocity);
-            diagnostics_valid_ = true;
+            diagnostics_valid_ = il2cpp::read_field(player, ads, &diagnostics_.ads) &&
+                                 rigidbody_velocity(player_rigidbody(player), diagnostics_.velocity);
         }
     }
     bool cleanup_pending = false;
@@ -1369,23 +1193,8 @@ void Gameplay::tick()
         if (il2cpp::ready() && game().ready())
         {
             il2cpp::attach_thread();
-            il2cpp::Object* local = current_local_player();
-            if (items.resolve())
-            {
-                items.begin_session(local);
-                if (local)
-                {
-                    if (items.restore_disabled(config.weapons, local))
-                        refresh_local_spread(local);
-                    items.restore_all();
-                }
-                else
-                {
-                    items.begin_session(nullptr);
-                }
-            }
+            items.begin_session(nullptr);
             restore_frame_overrides();
-            restore_movement_state();
             restore_stat_patches(true);
             restore_physics_gravity();
             restore_spawn_protection();
@@ -1411,10 +1220,8 @@ void Gameplay::tick()
             std::scoped_lock lock(diagnostics_mutex_);
             diagnostics_valid_ = false;
         }
-        if (items_ready)
-            items.begin_session(nullptr);
+        items.begin_session(nullptr);
         restore_frame_overrides();
-        restore_movement_state();
         restore_stat_patches(true);
         restore_physics_gravity();
         restore_spawn_protection();
@@ -1431,7 +1238,6 @@ void Gameplay::tick()
         if (patched_shield_player() && patched_shield_player() != local)
             restore_spawn_protection();
         restore_frame_overrides();
-        restore_movement_state();
         restore_stat_patches(true);
         restore_physics_gravity();
         target_player_.store(nullptr, std::memory_order_release);
@@ -1440,8 +1246,8 @@ void Gameplay::tick()
         return;
     }
 
-    if (items_ready && items.restore_disabled(config.weapons, local))
-        refresh_local_spread(local);
+    if (items_ready)
+        items.restore_disabled(config.weapons);
     apply_player_features(config, local);
     if (items_ready && config.weapons.no_spread)
         items.zero_player_spread(local);
@@ -1472,25 +1278,8 @@ void Gameplay::restore()
     if (il2cpp::ready() && game().ready())
     {
         il2cpp::attach_thread();
-        GameplayItems& items = gameplay_items();
-        il2cpp::Object* local = current_local_player();
-        WeaponSettings disabled{};
-        if (items.resolve())
-        {
-            items.begin_session(local);
-            if (local)
-            {
-                if (items.restore_disabled(disabled, local))
-                    refresh_local_spread(local);
-                items.restore_all();
-            }
-            else
-            {
-                items.begin_session(nullptr);
-            }
-        }
+        gameplay_items().begin_session(nullptr);
         restore_frame_overrides();
-        restore_movement_state();
         restore_stat_patches(true);
         restore_physics_gravity();
         restore_spawn_protection();

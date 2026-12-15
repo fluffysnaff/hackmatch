@@ -3,6 +3,8 @@
 #include "il2cpp_api.h"
 #include "settings.h"
 
+#include <array>
+
 namespace hackmatch
 {
 struct GameplayItem
@@ -15,13 +17,11 @@ class GameplayItems
 {
   public:
     bool resolve();
-    il2cpp::Object* local_player();
     il2cpp::Array* local_items(il2cpp::Object* local);
 
     void begin_session(il2cpp::Object* local);
     bool prepare(il2cpp::Object* item, GameplayItem& out);
-    bool restore_disabled(const WeaponSettings& settings, il2cpp::Object* local);
-    void restore_all();
+    void restore_disabled(const WeaponSettings& settings);
 
     void zero_player_spread(il2cpp::Object* local);
     void zero_spread(const GameplayItem& item);
@@ -57,19 +57,24 @@ class GameplayItems
         bool shake_patched = false;
     };
 
+    static constexpr std::array spread_names{
+        "maxBulletSpread",
+        "bulletSpreadDecrease",
+        "normalSpread",
+        "adsSpread",
+        "movementSpreadMultiplier",
+        "adsMovementSpreadMultiplier",
+        "movementSpreadAdditive",
+        "adsMovementSpreadAdditive",
+    };
+
     struct InfoOriginal
     {
         il2cpp::Object* info = nullptr;
         float use_delay = 0.0f;
         float reload_time = 0.0f;
-        float max_bullet_spread = 0.0f;
-        float bullet_spread_decrease = 0.0f;
-        float normal_spread = 0.0f;
-        float ads_spread = 0.0f;
-        float movement_spread_multiplier = 0.0f;
-        float ads_movement_spread_multiplier = 0.0f;
+        std::array<float, spread_names.size()> spread{};
         float camera_ads_bob_multiplier = 0.0f;
-        bool spread_saved = false;
         bool spread_patched = false;
         bool reload_saved = false;
         bool reload_patched = false;
@@ -94,12 +99,11 @@ class GameplayItems
     void restore_shot_spread(const ShotOriginal& original);
     void restore_shot_shake(const ShotOriginal& original);
     InfoOriginal* original_for(il2cpp::Object* info);
-    bool restore_spread(il2cpp::Object* local);
+    void restore_spread();
     void restore_reload();
     void restore_camera_shake();
     void restore_rapid_fire();
     void restore_ammo();
-    void discard_all();
 
     static constexpr int max_originals = 128;
     InfoOriginal originals_[max_originals]{};
@@ -116,7 +120,6 @@ class GameplayItems
 
     il2cpp::Class* item_class_ = nullptr;
     MethodInfo* object_equals_ = nullptr;
-    il2cpp::FieldInfo* local_instance_ = nullptr;
     il2cpp::FieldInfo* player_items_ = nullptr;
     il2cpp::FieldInfo* player_bullet_spread_ = nullptr;
     il2cpp::FieldInfo* item_info_ = nullptr;
@@ -127,12 +130,7 @@ class GameplayItems
     il2cpp::FieldInfo* info_reload_time_ = nullptr;
     il2cpp::FieldInfo* info_primary_shot_ = nullptr;
     il2cpp::FieldInfo* info_secondary_shot_ = nullptr;
-    il2cpp::FieldInfo* info_max_bullet_spread_ = nullptr;
-    il2cpp::FieldInfo* info_bullet_spread_decrease_ = nullptr;
-    il2cpp::FieldInfo* info_normal_spread_ = nullptr;
-    il2cpp::FieldInfo* info_ads_spread_ = nullptr;
-    il2cpp::FieldInfo* info_movement_spread_multiplier_ = nullptr;
-    il2cpp::FieldInfo* info_ads_movement_spread_multiplier_ = nullptr;
+    std::array<il2cpp::FieldInfo*, spread_names.size()> info_spread_{};
     il2cpp::FieldInfo* info_camera_ads_bob_multiplier_ = nullptr;
     il2cpp::FieldInfo* info_damage_data_ = nullptr;
     il2cpp::FieldInfo* shot_bullet_spread_ = nullptr;

@@ -1,10 +1,10 @@
 # Game reverse-engineering notes
 
-This directory is the compact, tracked evidence set for raw Redmatch 2 bindings used by Hackmatch. It covers Steam build `24496548`, Windows x64, `GameAssembly.dll` image base `0x180000000`. The [September 2026 update record](2026-09-22-binding-update.md) documents the migration from build `23904900` and the validation limits.
+Hackmatch targets Redmatch 2 Steam build `27224601` on Windows x64. The [December update record](2026-12-15-binding-update.md) covers the current game files, changed bindings and outstanding in-game checks. The [September record](2026-09-22-binding-update.md) covers the previous target, `24496548`.
 
-The full generated research workspace is intentionally ignored. When a local `reverse_docs/README.md` exists, use its more complete contracts and raw output first, then apply the current update record: the July 2026 catalog describes the previous build's addresses. Otherwise use this directory in this order:
+The full research workspace is ignored. If `reverse_docs/README.md` exists locally, use its contracts for historical context. Its addresses and calling conventions describe the July build. Read the current evidence in this order.
 
-1. [`bindings.md`](bindings.md) for every production RVA and raw field offset.
+1. [`bindings.md`](bindings.md) for each production binding and its evidence.
 2. [`contracts.md`](contracts.md) for integration constraints and confidence.
 3. [`raw-decompiles.md`](raw-decompiles.md) for compact C-like reconstructions of the relevant data flow.
 

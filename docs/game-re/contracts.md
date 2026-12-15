@@ -1,47 +1,28 @@
 # Source-used contracts
 
-The contracts below retain the established integration modes and preconditions. Historical RVAs in this page and the July 2026 local research catalog belong to build `23904900`; use `game_offsets.h` and the [current migration record](2026-09-22-binding-update.md) for current identities. Static revalidation does not replace the listed runtime checks.
+The [current binding record](2026-12-15-binding-update.md) identifies the game files and the checks still needed in game. The [inventory](bindings.md) links each raw binding to the evidence for its use.
 
-## Player lifecycle and ownership
+## Player lifecycle and movement
 
-`PlayerController.Start` (`0x1802B30`) establishes the owner/remote split and assigns `PlayerController.LocalInstance` only on the owner path. Features must re-read that static field, tolerate replacement or loss, and never infer authority from an RVA alone.
+- `OBSERVE_ONLY` for `PlayerController.Start`. The owner path assigns `LocalInstance`. Read it again on replacement or session loss. Never force ownership or call initialization manually.
+- `HOOK_PRESERVE` for the metadata-resolved `PlayerController.Update`. Always run the original. Limit changes to the current local instance. Restore the previous movement and camera overrides before the original frame and reapply them after it.
+- `OBSERVE_ONLY` for `FixedUpdate`. It measures speed and applies local movement through the controller's collision checks. Leave its raycast, timing and `MovePosition` call intact.
+- `BIND` for the local sprint flag. The original update still evaluates input, aiming and item rules. The flag is experimental and establishes no network authority.
 
-Allowed: ownership/lifecycle evidence (`OBSERVE_ONLY`). Rejected: manual invocation, forcing the owner branch, or caching the local pointer across sessions.
+## Primary shot and raycasts
 
-## Per-frame integration
+`HOOK_PRESERVE` applies only around a genuine primary shot. Preserve the original call and its ordering. The nested all-hits query may change direction only inside that local scope. Preserve the origin, distance, mask, trigger policy, results and ordering. The single-hit overload remains a direct validation call. Leave non-allocating queries untouched.
 
-`PlayerController.Update` (`0x181D2C0`, resolved by metadata) produces local movement `+0x11C`, camera FOV, ADS `+0x161`, sprint `+0x164`, inventory, and weapon state. Remote controllers take an early bookkeeping/spread branch.
+Do not fabricate shots, replay results, mutate damage, change remote controllers or infer server acceptance from client behavior.
 
-Allowed: `HOOK_PRESERVE` with the original call always executed and mutations restricted to the current `LocalInstance`. High-speed movement restores the previous override before the original frame and reapplies it afterward so authentic input gates still run.
+## Spread and crosshair
 
-## Fixed-step movement
+`BIND` applies to the saved local item, definition, shot and controller values. Save all definition inputs before changing any of them. Restore the saved values on disable, player change, session loss and unload.
 
-`PlayerController.FixedUpdate` (`0x1801DD0`) writes measured speed `+0x280`, transforms local movement `+0x11C`, computes a Rigidbody destination, raycasts the path, and calls `MovePosition` only when unobstructed.
+The old spread and crosshair call contracts are retired. The controller now supplies speed to its spread calculation. `PlayerCrosshair.Update` reads the result and the aiming state. Both paths are `OBSERVE_ONLY`. Let the game refresh them on its next update.
 
-Allowed: evidence for movement production/consumption and diagnostics (`OBSERVE_ONLY`). Rejected: bypassing its raycast, calling outside fixed timestep, or applying it to remotes.
+## Shield and gravity
 
-## Primary fire and raycasts
+`BIND` applies to the local shield flag and `shieldObject` activity together. The game transition also affects global presentation. Do not call it or infer server-side protection from the local flag.
 
-`FirePrimaryShot` (`0x1814A80`) runs the complete selected-weapon discharge path, including spread, pellet `Physics.RaycastAll` calls, hit aggregation, network/result work, ammo, recoil, and presentation.
-
-Allowed: `HOOK_PRESERVE` solely to establish thread-local scope around the authentic local call. The nested `RaycastAll` hook may replace only direction; origin, range, masks, trigger policy, ordering, results, and original execution remain unchanged. Rejected: fabricated calls, damage/result manipulation, replay, remote players, or client-authority claims.
-
-## Weapon spread
-
-`ComputeWeaponSpread` (`0x1804CD0`) reads Rigidbody speed, selected item/definition, ADS, and accumulated item spread, then writes current spread. It requires a valid body, item array, selected index, item, and definition.
-
-`UpdateCrosshairSpreadLayout` (`0x1808B30`) updates four directional crosshair transforms only while not ADS. It requires all arrays, a valid style index, and non-null elements.
-
-Allowed: `CALL` on the local controller after validating every precondition. Rejected: calling against partially initialized controllers or replacing the native formula.
-
-## Shield presentation/state
-
-The deactivation path (`0x1812F20`) clears `PlayerController +0x10C` and disables `shieldObject`; related activation code sets both. The function also has global presentation dependencies, so Hackmatch mirrors only the paired local writes and does not call it.
-
-Allowed: `BIND` on `LocalInstance` with first-write snapshots and complete restoration. The evidence proves paired status/presentation state, not server-side invulnerability or authority. Rejected: remote writes or claims that the field alone proves protection semantics.
-
-## Sprint state
-
-Update and dedicated set/clear helpers identify `+0x164` as sprint-like state and show normal ADS, reload, input, and definition gates. Auto sprint writes only the local field before and after preserved Update execution.
-
-Allowed: `BIND`, experimental and local-only. Rejected: remote writes or treating the field as network authority.
+Save the original physics gravity vector and the local statistics before changing them. Skip changes whose original value cannot be read. Leave `Rigidbody.useGravity` alone while the getter is absent.

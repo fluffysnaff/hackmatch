@@ -17,6 +17,8 @@ Review every category even if the affected feature appears to work:
 - Player identity, display-name, and team relationships used by the overlay.
 - The player statistics container and sprint-state fields used by movement.
 - Stable classes, lifecycle methods, item data, camera, shield, and local-instance fields resolved through metadata names.
+- Every float in `GameplayItems::spread_names`. Trace the calculation and its inputs again when the game adds fields. Confirm which component reads the result and when it refreshes.
+- Getter and setter availability for each persistent change. A setter alone cannot supply an original value for restoration.
 
 Prefer runtime lookup by stable semantic name. Add or retain a raw constant only when metadata lookup cannot identify a required binding reliably.
 
@@ -44,7 +46,7 @@ Check the labels emitted by the tool and confirm the module base calculation. Fo
 2. Inject with every feature disabled and confirm metadata resolution, DirectX readiness, menu toggling, resize handling, and clean unload.
 3. Exercise each named metadata path before testing raw-layout features.
 4. Validate primary-shot scoping, direct single-hit validation, and hooked all-hits raycasts with and without FOV and surface filtering. Confirm non-allocating raycasts remain untouched.
-5. Test item restoration, movement transitions, gravity restoration, respawn/lobby changes, and ESP identity and team data.
+5. Test item restoration while moving, both aiming down sights and firing from the hip. Check the crosshair after changing items and disabling the feature. Test movement transitions, gravity restoration, respawn/lobby changes, and ESP identity and team data.
 6. Confirm the lifecycle log names the exact failing binding or hook when a deliberately invalid value is tested.
 
 If evidence for one binding is incomplete, keep the affected feature disabled and document what remains unknown. Do not guess a value merely because it avoids an immediate crash.

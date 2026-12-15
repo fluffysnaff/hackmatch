@@ -21,21 +21,20 @@ template <class T> void write(il2cpp::Object* object, il2cpp::FieldInfo* field, 
 
 bool GameplayItems::resolve()
 {
-    if (local_instance_ && player_items_ && item_info_ && object_equals_)
+    if (player_items_ && item_info_ && object_equals_)
     {
         return true;
     }
 
     item_class_ = il2cpp::klass("Assembly-CSharp", "", "Item");
     object_equals_ = il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Object", "op_Equality", 2);
-    local_instance_ = il2cpp::field(game().player_controller(), "LocalInstance");
     player_items_ = il2cpp::field(game().player_controller(), "items");
     player_bullet_spread_ = il2cpp::field(game().player_controller(), "bulletSpread");
     item_info_ = il2cpp::field(item_class_, "info");
     item_bullet_spread_ = il2cpp::field(item_class_, "bulletSpread");
     item_ammo_ = il2cpp::field(item_class_, "ammo");
     item_total_ammo_ = il2cpp::field(item_class_, "totalAmmo");
-    return local_instance_ && player_items_ && item_info_ && object_equals_;
+    return player_items_ && item_info_ && object_equals_;
 }
 
 bool GameplayItems::alive(il2cpp::Object* object)
@@ -46,12 +45,6 @@ bool GameplayItems::alive(il2cpp::Object* object)
     il2cpp::Object* exception = nullptr;
     il2cpp::Object* boxed = il2cpp::runtime_invoke(object_equals_, nullptr, args, &exception);
     return boxed && !exception && !*reinterpret_cast<bool*>(reinterpret_cast<char*>(boxed) + sizeof(il2cpp::Object));
-}
-
-il2cpp::Object* GameplayItems::local_player()
-{
-    il2cpp::Object* local = nullptr;
-    return il2cpp::read_static_field(local_instance_, &local) ? local : nullptr;
 }
 
 il2cpp::Array* GameplayItems::local_items(il2cpp::Object* local)
@@ -79,16 +72,19 @@ bool GameplayItems::prepare(il2cpp::Object* item, GameplayItem& out)
 
 void GameplayItems::begin_session(il2cpp::Object* local)
 {
-    if (local != session_local_)
+    if (local == session_local_)
+        return;
+    if (session_local_)
     {
-        (void)restore_spread(alive(session_local_) ? session_local_ : nullptr);
+        restore_spread();
         restore_reload();
         restore_camera_shake();
         restore_rapid_fire();
         restore_ammo();
-        discard_all();
-        session_local_ = local;
+        original_count_ = 0;
+        shot_original_count_ = 0;
     }
+    session_local_ = local;
 }
 
 bool GameplayItems::resolve_info_fields(il2cpp::Object* info)
@@ -106,12 +102,8 @@ bool GameplayItems::resolve_info_fields(il2cpp::Object* info)
     info_reload_time_ = il2cpp::field(info->klass, "reloadTime");
     info_primary_shot_ = il2cpp::field(info->klass, "primaryShotInfo");
     info_secondary_shot_ = il2cpp::field(info->klass, "secondaryShotInfo");
-    info_max_bullet_spread_ = il2cpp::field(info->klass, "maxBulletSpread");
-    info_bullet_spread_decrease_ = il2cpp::field(info->klass, "bulletSpreadDecrease");
-    info_normal_spread_ = il2cpp::field(info->klass, "normalSpread");
-    info_ads_spread_ = il2cpp::field(info->klass, "adsSpread");
-    info_movement_spread_multiplier_ = il2cpp::field(info->klass, "movementSpreadMultiplier");
-    info_ads_movement_spread_multiplier_ = il2cpp::field(info->klass, "adsMovementSpreadMultiplier");
+    for (std::size_t i = 0; i < spread_names.size(); ++i)
+        info_spread_[i] = il2cpp::field(info->klass, spread_names[i]);
     info_camera_ads_bob_multiplier_ = il2cpp::field(info->klass, "cameraADSBobMultiplier");
     info_damage_data_ = il2cpp::field(info->klass, "damageData");
     return info_use_delay_ && info_primary_shot_;
@@ -228,12 +220,11 @@ GameplayItems::InfoOriginal* GameplayItems::original_for(il2cpp::Object* info)
     return &original;
 }
 
-bool GameplayItems::restore_spread(il2cpp::Object* local)
+void GameplayItems::restore_spread()
 {
-    bool restored = player_spread_saved_ || item_spread_original_count_ > 0;
-    if (player_spread_saved_ && local && player_bullet_spread_)
+    if (player_spread_saved_ && alive(session_local_))
     {
-        write(local, player_bullet_spread_, player_spread_original_);
+        write(session_local_, player_bullet_spread_, player_spread_original_);
     }
     for (int i = 0; i < item_spread_original_count_; ++i)
     {
@@ -245,22 +236,15 @@ bool GameplayItems::restore_spread(il2cpp::Object* local)
     for (int i = 0; i < original_count_; ++i)
     {
         InfoOriginal& original = originals_[i];
-        restored = restored || original.spread_patched;
         if (!original.spread_patched || !original.info || !resolve_info_fields(original.info))
             continue;
-        write(original.info, info_max_bullet_spread_, original.max_bullet_spread);
-        write(original.info, info_bullet_spread_decrease_, original.bullet_spread_decrease);
-        write(original.info, info_normal_spread_, original.normal_spread);
-        write(original.info, info_ads_spread_, original.ads_spread);
-        write(original.info, info_movement_spread_multiplier_, original.movement_spread_multiplier);
-        write(original.info, info_ads_movement_spread_multiplier_, original.ads_movement_spread_multiplier);
+        for (std::size_t j = 0; j < info_spread_.size(); ++j)
+            write(original.info, info_spread_[j], original.spread[j]);
         original.spread_patched = false;
-        original.spread_saved = false;
     }
     for (int i = 0; i < shot_original_count_; ++i)
     {
         ShotOriginal& original = shot_originals_[i];
-        restored = restored || original.spread_patched;
         if (original.spread_patched)
             restore_shot_spread(original);
         original.spread_patched = false;
@@ -268,7 +252,6 @@ bool GameplayItems::restore_spread(il2cpp::Object* local)
     }
     item_spread_original_count_ = 0;
     player_spread_saved_ = false;
-    return restored;
 }
 
 void GameplayItems::restore_reload()
@@ -333,9 +316,10 @@ void GameplayItems::restore_ammo()
     ammo_original_count_ = 0;
 }
 
-bool GameplayItems::restore_disabled(const WeaponSettings& settings, il2cpp::Object* local)
+void GameplayItems::restore_disabled(const WeaponSettings& settings)
 {
-    const bool spread_restored = !settings.no_spread && restore_spread(local);
+    if (!settings.no_spread)
+        restore_spread();
     if (!settings.instant_reload)
         restore_reload();
     if (!settings.no_camera_shake)
@@ -344,26 +328,6 @@ bool GameplayItems::restore_disabled(const WeaponSettings& settings, il2cpp::Obj
         restore_rapid_fire();
     if (!settings.infinite_ammo)
         restore_ammo();
-    return spread_restored;
-}
-
-void GameplayItems::restore_all()
-{
-    (void)restore_spread(session_local_);
-    restore_reload();
-    restore_camera_shake();
-    restore_rapid_fire();
-    restore_ammo();
-    discard_all();
-}
-
-void GameplayItems::discard_all()
-{
-    original_count_ = 0;
-    shot_original_count_ = 0;
-    item_spread_original_count_ = 0;
-    ammo_original_count_ = 0;
-    player_spread_saved_ = false;
 }
 
 void GameplayItems::zero_player_spread(il2cpp::Object* local)
@@ -386,18 +350,14 @@ void GameplayItems::zero_spread(const GameplayItem& item)
     InfoOriginal* info_original = original_for(item.info);
     if (!info_original)
         return;
-    if (!info_original->spread_saved)
+    if (!info_original->spread_patched)
     {
-        info_original->spread_saved =
-            read(item.info, info_max_bullet_spread_, info_original->max_bullet_spread) &&
-            read(item.info, info_bullet_spread_decrease_, info_original->bullet_spread_decrease) &&
-            read(item.info, info_normal_spread_, info_original->normal_spread) &&
-            read(item.info, info_ads_spread_, info_original->ads_spread) &&
-            read(item.info, info_movement_spread_multiplier_, info_original->movement_spread_multiplier) &&
-            read(item.info, info_ads_movement_spread_multiplier_, info_original->ads_movement_spread_multiplier);
+        for (std::size_t i = 0; i < info_spread_.size(); ++i)
+        {
+            if (!read(item.info, info_spread_[i], info_original->spread[i]))
+                return;
+        }
     }
-    if (!info_original->spread_saved)
-        return;
     const float zero = 0.0f;
     bool saved = false;
     for (int i = 0; i < item_spread_original_count_; ++i)
@@ -415,14 +375,11 @@ void GameplayItems::zero_spread(const GameplayItem& item)
             saved = true;
         }
     }
-    if (saved)
-        write(item.item, item_bullet_spread_, zero);
-    write(item.info, info_max_bullet_spread_, zero);
-    write(item.info, info_bullet_spread_decrease_, zero);
-    write(item.info, info_normal_spread_, zero);
-    write(item.info, info_ads_spread_, zero);
-    write(item.info, info_movement_spread_multiplier_, zero);
-    write(item.info, info_ads_movement_spread_multiplier_, zero);
+    if (!saved)
+        return;
+    write(item.item, item_bullet_spread_, zero);
+    for (il2cpp::FieldInfo* field : info_spread_)
+        write(item.info, field, zero);
     info_original->spread_patched = true;
 
     il2cpp::Object* primary = nullptr;
