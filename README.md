@@ -64,7 +64,7 @@ Hackmatch is a native C++20 DLL that works with Redmatch 2's IL2CPP runtime. It 
 
 - Windows 10(*not tested*) or Windows 11
 - Redmatch 2 on Steam
-- Visual Studio 2022 C++ Build Tools
+- Visual Studio 2022/2026 C++ Build Tools
 - CMake 3.24 or newer
 - Ninja
 
@@ -89,7 +89,7 @@ build_and_install.bat "C:\Program Files (x86)\Steam\steamapps\common\Redmatch 2"
 
 See the [installation guide](docs/installation.md) for full instructions and troubleshooting.
 
-This checkout targets Redmatch 2 Steam public build **27224601**. The [December compatibility record](docs/game-re/2026-12-15-binding-update.md) lists the offline checks and the remaining in-game tests.
+This checkout targets Redmatch 2 Steam build **27617449**. The [December compatibility record](docs/game-re/2026-12-27-binding-update.md) lists the offline checks and the remaining in-game tests.
 
 At startup, Hackmatch checks the installed Steam build ID. If it differs or cannot be read, the menu and console show a warning. Features that need raw game addresses stay disabled.
 

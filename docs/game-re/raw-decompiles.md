@@ -1,6 +1,6 @@
 # Compact data-flow reconstructions
 
-These sketches describe the [December build](2026-12-15-binding-update.md). Names stand for observed roles. Branches outside the [integration contracts](contracts.md) are omitted. Use [the binding header](../../src/core/game_offsets.h) for numeric values.
+These sketches describe the [current build](2026-12-27-binding-update.md) and carry forward the [earlier December observations](2026-12-15-binding-update.md). Names stand for observed roles. Branches outside the [integration contracts](contracts.md) are omitted. Use [the binding header](../../src/core/game_offsets.h) for numeric values.
 
 ## Movement
 
