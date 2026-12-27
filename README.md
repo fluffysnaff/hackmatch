@@ -100,6 +100,7 @@ At startup, Hackmatch checks the installed Steam build ID. If it differs or cann
 | Key | Action |
 | --- | --- |
 | `Insert` | Toggle the menu (configurable) |
+| `Esc` | Close the menu (does not open it; cancels hotkey capture while rebinding) |
 | `End` | Unload, restore modified state and remove hooks (configurable) |
 
 <a id="documentation"></a>

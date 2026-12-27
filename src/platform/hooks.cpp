@@ -133,6 +133,12 @@ LRESULT CALLBACK Hooks::wnd_proc(HWND window, UINT message, WPARAM wparam, LPARA
         return 0;
     }
 
+    if (!menu().capturing_hotkey() && key == VK_ESCAPE && menu().visible())
+    {
+        menu().toggle();
+        return 0;
+    }
+
     if (!menu().capturing_hotkey() && key == controls.unload_hotkey)
     {
         instance.request_unload();
