@@ -33,6 +33,14 @@ int main()
     assert(aim_fov_radius(1080.0f, 25.0f, 60.0f) > normal_radius);
     assert(aim_fov_radius(1080.0f, 25.0f, 120.0f) < normal_radius);
     assert(aim_fov_radius(0.0f, 25.0f, 90.0f) == 0.0f);
+    assert(std::abs(effective_aim_fov(25.0f, 90.0f) - 25.0f) < 0.001f);
+    assert(effective_aim_fov(25.0f, 40.0f) < 25.0f);
+    assert(effective_aim_fov(25.0f, 120.0f) > 25.0f);
+    const float hipfire_radius = aim_fov_radius(1080.0f, 25.0f, 90.0f);
+    assert(std::abs(aim_fov_radius(1080.0f, effective_aim_fov(25.0f, 40.0f), 40.0f) - hipfire_radius) < 0.01f);
+    assert(std::abs(aim_fov_radius(1080.0f, effective_aim_fov(25.0f, 120.0f), 120.0f) - hipfire_radius) < 0.01f);
+    assert(effective_aim_fov(180.0f, 40.0f) == 180.0f);
+    assert(effective_aim_fov(25.0f, 0.0f) == 25.0f);
     assert(reload_time(-1.0f) == 0.0f);
     assert(reload_time(3.0f) == 2.0f);
     assert(unit(-1.0f) == 0.0f);

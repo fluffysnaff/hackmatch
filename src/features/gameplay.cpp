@@ -116,10 +116,10 @@ bool any_movement_feature_enabled(const MovementSettings& movement)
     return movement.no_gravity || movement.custom_gravity;
 }
 
-float aim_min_dot(const AimSettings& aim)
+float aim_min_dot(float cone_degrees)
 {
     constexpr float pi = 3.14159265358979323846f;
-    const float fov = aim.ignore_fov ? 180.0f : feature_limits::aim_fov(aim.fov);
+    const float fov = feature_limits::aim_fov(cone_degrees);
     return fov >= 179.0f ? -1.0f : std::cos(fov * 0.5f * pi / 180.0f);
 }
 
@@ -930,6 +930,23 @@ bool camera_fov(il2cpp::Object* camera, float& value)
     return boxed_value(il2cpp::runtime_invoke(get_field_of_view, camera, nullptr, &exception), value) && !exception;
 }
 
+float current_camera_fov()
+{
+    float value = 0.0f;
+    if (il2cpp::Object* local = current_local_player())
+    {
+        if (camera_fov(player_camera(local), value))
+        {
+            return feature_limits::camera_fov(value);
+        }
+    }
+    if (esp_players().camera_fov(value))
+    {
+        return feature_limits::camera_fov(value);
+    }
+    return feature_limits::aim_reference_camera_fov;
+}
+
 bool set_camera_fov(il2cpp::Object* camera, float value)
 {
     static MethodInfo* set_field_of_view =
@@ -999,16 +1016,17 @@ bool Gameplay::redirect_shot(Vector3 origin, Vector3& direction, float max_dista
 
     il2cpp::Object* locked_target = locked_target_.load(std::memory_order_acquire);
     locked_target_valid_.store(false, std::memory_order_release);
+    const float min_dot =
+        aim.ignore_fov ? -1.0f : aim_min_dot(feature_limits::effective_aim_fov(aim.fov, current_camera_fov()));
     AimTarget best{};
     TargetProbe probe{};
-    choose_shot_targets(best, origin, direction, aim_min_dot(aim), max_distance, aim.wallbang ? 2 : 0, locked_target,
+    choose_shot_targets(best, origin, direction, min_dot, max_distance, aim.wallbang ? 2 : 0, locked_target,
                         locked_target ? &probe : nullptr);
     if (locked_target && !best.found && probe.attempted && !probe.detected)
     {
         locked_target_.store(nullptr, std::memory_order_release);
         locked_target = nullptr;
-        choose_shot_targets(best, origin, direction, aim_min_dot(aim), max_distance, aim.wallbang ? 2 : 0, nullptr,
-                            nullptr);
+        choose_shot_targets(best, origin, direction, min_dot, max_distance, aim.wallbang ? 2 : 0, nullptr, nullptr);
     }
     if (!best.found)
     {
