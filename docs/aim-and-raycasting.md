@@ -40,6 +40,8 @@ Only the direction argument changes. Origins, distances, layer masks, trigger po
 
 ## FOV guide
 
-The configured aim FOV describes a screen-space radius at a 90-degree reference camera FOV. Before target scoring, the effective world-space cone is scaled by the live local camera FOV (after ADS and custom-FOV processing), so zooming in narrows the angular cone and keeps the same on-screen aim area. The on-screen aim circle uses that same effective cone and current camera FOV, so its radius also stays constant in screen space. "Ignore field of view" still removes the angular bound entirely.
+The configured aim FOV describes a screen-space radius at a 90-degree reference camera FOV. The last camera FOV recorded after the local player update accounts for zoom and custom FOV. Zooming in narrows the angular cone while the on-screen circle keeps the same radius.
+
+Every setting below 180 degrees keeps an angular limit, even when the converted cone exceeds 179 degrees. Setting the aim FOV to 180 degrees or enabling "Ignore field of view" removes the limit and hides the circle.
 
 The version-sensitive method locations used to install these hooks belong only in [`game_offsets.h`](../src/core/game_offsets.h). See [updating bindings](updating-bindings.md) before changing them.

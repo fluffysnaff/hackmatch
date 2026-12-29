@@ -116,13 +116,6 @@ bool any_movement_feature_enabled(const MovementSettings& movement)
     return movement.no_gravity || movement.custom_gravity;
 }
 
-float aim_min_dot(float cone_degrees)
-{
-    constexpr float pi = 3.14159265358979323846f;
-    const float fov = std::clamp(cone_degrees, 0.01f, 180.0f);
-    return fov >= 180.0f ? -1.0f : std::cos(fov * 0.5f * pi / 180.0f);
-}
-
 template <class T> bool boxed_value(il2cpp::Object* object, T& out)
 {
     if (!object)
@@ -1016,7 +1009,8 @@ bool Gameplay::redirect_shot(Vector3 origin, Vector3& direction, float max_dista
     const float camera_fov_degrees =
         feature_limits::valid_camera_reading(published_fov) ? published_fov : current_camera_fov();
     const float min_dot =
-        aim.ignore_fov ? -1.0f : aim_min_dot(feature_limits::effective_aim_fov(aim.fov, camera_fov_degrees));
+        aim.ignore_fov ? -1.0f
+                       : feature_limits::aim_min_dot(feature_limits::effective_aim_fov(aim.fov, camera_fov_degrees));
     AimTarget best{};
     TargetProbe probe{};
     choose_shot_targets(best, origin, direction, min_dot, max_distance, aim.wallbang ? 2 : 0, locked_target,

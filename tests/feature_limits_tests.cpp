@@ -54,20 +54,36 @@ int main()
     const float baseline_radius = aim_fov_radius(1080.0f, 25.0f, aim_reference_camera_fov);
     const float circle_radius = aim_fov_radius_from_cone(1080.0f, effective_aim_fov(25.0f, 120.0f), 120.0f);
     assert(std::abs(circle_radius - baseline_radius) < 0.01f);
-    assert(std::abs(aim_fov_radius_from_cone(1080.0f, effective_aim_fov(25.0f, 20.0f), 20.0f) - baseline_radius) < 0.01f);
-    const float cone = effective_aim_fov(25.0f, 120.0f);
+    assert(std::abs(aim_fov_radius_from_cone(1080.0f, effective_aim_fov(25.0f, 20.0f), 20.0f) - baseline_radius) <
+           0.01f);
+    const double cone = effective_aim_fov(25.0f, 120.0f);
     constexpr float pi = 3.14159265358979323846f;
     const float radius_tangent = (circle_radius / 540.0f) * std::tan(120.0f * 0.5f * pi / 180.0f);
-    assert(std::abs(std::cos(cone * 0.5f * pi / 180.0f) -
-                    1.0f / std::sqrt(1.0f + radius_tangent * radius_tangent)) < 0.001f);
+    assert(std::abs(aim_min_dot(cone) - 1.0f / std::sqrt(1.0f + radius_tangent * radius_tangent)) < 0.001f);
     // Boundary: configured 1 degree must not be re-applied after conversion.
     const float narrow_baseline = aim_fov_radius(1080.0f, 1.0f, aim_reference_camera_fov);
-    assert(std::abs(aim_fov_radius_from_cone(1080.0f, effective_aim_fov(1.0f, 40.0f), 40.0f) - narrow_baseline) < 0.01f);
-    // Boundary: high configured FOV must keep an angular limit after conversion.
-    const float wide_cone = effective_aim_fov(178.0f, 140.0f);
-    assert(wide_cone < 179.5f);
-    assert(std::cos(wide_cone * 0.5f * pi / 180.0f) > -1.0f);
-    assert(effective_aim_fov(180.0f, 40.0f) >= 179.0f);
+    assert(std::abs(aim_fov_radius_from_cone(1080.0f, effective_aim_fov(1.0f, 40.0f), 40.0f) - narrow_baseline) <
+           0.01f);
+    // Both sides of the old 179-degree cutoff must retain the reference screen radius.
+    assert(std::abs(effective_aim_fov(178.0f, 140.0f) - 179.272) < 0.001);
+    assert(std::abs(effective_aim_fov(179.0f, 20.0f) - 174.333) < 0.001);
+    assert(std::cos(89.55 * std::numbers::pi / 180.0) >= aim_min_dot(effective_aim_fov(178.0f, 140.0f)));
+    assert(std::cos(88.0 * std::numbers::pi / 180.0) < aim_min_dot(effective_aim_fov(179.0f, 20.0f)));
+    for (float setting : {178.0f, 179.0f, 179.5f, 179.99f, std::nextafter(180.0f, 0.0f)})
+    {
+        const float reference = aim_fov_radius(1080.0f, setting, aim_reference_camera_fov);
+        for (float camera : {20.0f, 40.0f, 90.0f, 140.0f})
+        {
+            const auto scaled = effective_aim_fov(setting, camera);
+            assert(scaled < 180.0);
+            assert(aim_min_dot(scaled) > 0.0f);
+            const float radius = aim_fov_radius_from_cone(1080.0f, scaled, camera);
+            assert(std::abs(radius / reference - 1.0f) < 0.00001f);
+        }
+    }
+    assert(effective_aim_fov(180.0f, 40.0f) == 180.0);
+    assert(aim_min_dot(effective_aim_fov(180.0f, 40.0f)) == -1.0f);
+    assert(aim_fov_radius_from_cone(1080.0f, 180.0, 40.0f) == 0.0f);
     assert(effective_aim_fov(25.0f, 0.0f) == 25.0f);
     assert(reload_time(-1.0f) == 0.0f);
     assert(reload_time(3.0f) == 2.0f);

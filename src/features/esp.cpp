@@ -202,7 +202,7 @@ void draw_aim_fov(ImDrawList* draw)
     float camera_fov = 0.0f;
     if (!esp_players().camera_fov(camera_fov))
         return;
-    const float cone = feature_limits::effective_aim_fov(config.aim.fov, camera_fov);
+    const double cone = feature_limits::effective_aim_fov(config.aim.fov, camera_fov);
     const float radius = feature_limits::aim_fov_radius_from_cone(display.y, cone, camera_fov);
     if (radius <= 0.0f)
         return;
