@@ -1,12 +1,15 @@
 #include "esp_players.h"
 
 #include "build_info.h"
+#include "feature_limits.h"
 #include "game.h"
 #include "game_offsets.h"
+#include "hooks.h"
 
 #include <windows.h>
 
 #include <cmath>
+#include <string>
 
 namespace hackmatch
 {
@@ -111,6 +114,14 @@ bool EspPlayers::resolve()
     }
     if (!get_field_of_view_)
         get_field_of_view_ = il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Camera", "get_fieldOfView", 0);
+    if (!get_pixel_width_)
+        get_pixel_width_ = il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Camera", "get_pixelWidth", 0);
+    if (!get_pixel_height_)
+        get_pixel_height_ = il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Camera", "get_pixelHeight", 0);
+    if (!get_pixel_width_)
+        get_pixel_width_ = il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Camera", "get_pixelWidth", 0);
+    if (!get_pixel_height_)
+        get_pixel_height_ = il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Camera", "get_pixelHeight", 0);
     if (!get_shared_material_)
         get_shared_material_ =
             il2cpp::method("UnityEngine.CoreModule", "UnityEngine", "Renderer", "get_sharedMaterial", 0);
@@ -362,6 +373,11 @@ bool EspPlayers::world_to_screen(il2cpp::Object* camera, const Vec3& world, ImVe
 
     Vec3 screen = unbox<Vec3>(boxed);
     const ImVec2 display = ImGui::GetIO().DisplaySize;
+    int source_width = camera_pixel_width_;
+    int source_height = camera_pixel_height_;
+    if (source_width <= 0 || source_height <= 0)
+        hooks().backbuffer_size(source_width, source_height);
+    feature_limits::scale_screen_point(screen.x, screen.y, source_width, source_height, display.x, display.y);
     out = {screen.x, display.y - screen.y};
     in_front = screen.z > 0.01f;
     if (!in_front)
@@ -382,6 +398,8 @@ bool EspPlayers::scan_players()
         return false;
     scan_outlines(local_);
     camera_fov_ = 0.0f;
+    camera_pixel_width_ = 0;
+    camera_pixel_height_ = 0;
     camera_ = active_camera();
     if (!camera_)
         return false;
@@ -392,6 +410,16 @@ bool EspPlayers::scan_players()
         if (boxed && !exception)
             camera_fov_ = unbox<float>(boxed);
     }
+    const auto read_pixel = [this](MethodInfo* method) -> int
+    {
+        if (!method)
+            return 0;
+        il2cpp::Object* exception = nullptr;
+        il2cpp::Object* boxed = il2cpp::runtime_invoke(method, camera_, nullptr, &exception);
+        return boxed && !exception ? unbox<int>(boxed) : 0;
+    };
+    camera_pixel_width_ = read_pixel(get_pixel_width_);
+    camera_pixel_height_ = read_pixel(get_pixel_height_);
 
     il2cpp::Array* players = il2cpp::objects_of_type(game().player_controller());
     if (!players)
@@ -437,8 +465,8 @@ void EspPlayers::update_players()
         const float dy = player.center.y - local_center.y;
         const float dz = player.center.z - local_center.z;
         player.distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-        Vec3 head = {player.center.x, player.center.y + 1.05f, player.center.z};
-        Vec3 feet = {player.center.x, player.center.y - 1.05f, player.center.z};
+        Vec3 head = {player.center.x, player.center.y + 0.9f, player.center.z};
+        Vec3 feet = {player.center.x, player.center.y - 0.9f, player.center.z};
         bool head_front = false;
         bool feet_front = false;
         bool center_front = false;

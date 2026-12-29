@@ -203,7 +203,7 @@ void draw_aim_fov(ImDrawList* draw)
     if (!esp_players().camera_fov(camera_fov))
         return;
     const float cone = feature_limits::effective_aim_fov(config.aim.fov, camera_fov);
-    const float radius = feature_limits::aim_fov_radius(display.y, cone, camera_fov);
+    const float radius = feature_limits::aim_fov_radius_from_cone(display.y, cone, camera_fov);
     if (radius <= 0.0f)
         return;
     const Rgba color = ui::effective_color(config.esp.aim_fov_color, ui::active_palette().aim_fov);

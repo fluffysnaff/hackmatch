@@ -17,6 +17,7 @@ class Hooks
   public:
     bool init(HMODULE module);
     void shutdown();
+    void backbuffer_size(int& width, int& height) const;
 
   private:
     class CallbackGuard
@@ -83,6 +84,8 @@ class Hooks
     bool display_affinity_failure_logged_ = false;
     bool streamproof_applied_ = false;
     bool minhook_ready_ = false;
+    std::atomic<int> backbuffer_width_{0};
+    std::atomic<int> backbuffer_height_{0};
     std::atomic<bool> shutting_down_{false};
     int active_callbacks_ = 0;
     std::mutex callback_mutex_;

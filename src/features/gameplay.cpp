@@ -119,8 +119,8 @@ bool any_movement_feature_enabled(const MovementSettings& movement)
 float aim_min_dot(float cone_degrees)
 {
     constexpr float pi = 3.14159265358979323846f;
-    const float fov = feature_limits::aim_fov(cone_degrees);
-    return fov >= 179.0f ? -1.0f : std::cos(fov * 0.5f * pi / 180.0f);
+    const float fov = std::clamp(cone_degrees, 0.01f, 180.0f);
+    return fov >= 180.0f ? -1.0f : std::cos(fov * 0.5f * pi / 180.0f);
 }
 
 template <class T> bool boxed_value(il2cpp::Object* object, T& out)
@@ -935,14 +935,10 @@ float current_camera_fov()
     float value = 0.0f;
     if (il2cpp::Object* local = current_local_player())
     {
-        if (camera_fov(player_camera(local), value))
+        if (camera_fov(player_camera(local), value) && feature_limits::valid_camera_reading(value))
         {
-            return feature_limits::camera_fov(value);
+            return value;
         }
-    }
-    if (esp_players().camera_fov(value))
-    {
-        return feature_limits::camera_fov(value);
     }
     return feature_limits::aim_reference_camera_fov;
 }
@@ -1016,8 +1012,11 @@ bool Gameplay::redirect_shot(Vector3 origin, Vector3& direction, float max_dista
 
     il2cpp::Object* locked_target = locked_target_.load(std::memory_order_acquire);
     locked_target_valid_.store(false, std::memory_order_release);
+    const float published_fov = rendered_fov_.load(std::memory_order_acquire);
+    const float camera_fov_degrees =
+        feature_limits::valid_camera_reading(published_fov) ? published_fov : current_camera_fov();
     const float min_dot =
-        aim.ignore_fov ? -1.0f : aim_min_dot(feature_limits::effective_aim_fov(aim.fov, current_camera_fov()));
+        aim.ignore_fov ? -1.0f : aim_min_dot(feature_limits::effective_aim_fov(aim.fov, camera_fov_degrees));
     AimTarget best{};
     TargetProbe probe{};
     choose_shot_targets(best, origin, direction, min_dot, max_distance, aim.wallbang ? 2 : 0, locked_target,
@@ -1172,6 +1171,12 @@ void Gameplay::after_player_update(il2cpp::Object* player)
             fov_overridden_ = true;
         }
     }
+
+    float observed_fov = 0.0f;
+    if (camera_fov(player_camera(player), observed_fov) && feature_limits::valid_camera_reading(observed_fov))
+    {
+        rendered_fov_.store(observed_fov, std::memory_order_release);
+    }
 }
 
 il2cpp::Object* Gameplay::target_player() const
@@ -1234,6 +1239,7 @@ void Gameplay::tick()
     if (!local)
     {
         ready_local_.store(nullptr, std::memory_order_release);
+        rendered_fov_.store(0.0f, std::memory_order_release);
         {
             std::scoped_lock lock(diagnostics_mutex_);
             diagnostics_valid_ = false;
@@ -1253,6 +1259,7 @@ void Gameplay::tick()
         items.begin_session(local);
     if (ready_local_.load(std::memory_order_acquire) != local)
     {
+        rendered_fov_.store(0.0f, std::memory_order_release);
         if (patched_shield_player() && patched_shield_player() != local)
             restore_spawn_protection();
         restore_frame_overrides();
@@ -1289,6 +1296,7 @@ void Gameplay::restore()
     locked_target_.store(nullptr, std::memory_order_release);
     locked_target_valid_.store(false, std::memory_order_release);
     ready_local_.store(nullptr, std::memory_order_release);
+    rendered_fov_.store(0.0f, std::memory_order_release);
     {
         std::scoped_lock lock(diagnostics_mutex_);
         diagnostics_valid_ = false;

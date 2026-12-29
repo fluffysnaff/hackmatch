@@ -127,13 +127,8 @@ LRESULT CALLBACK Hooks::wnd_proc(HWND window, UINT message, WPARAM wparam, LPARA
     CallbackGuard guard(instance);
     const int key = released_key(message, wparam);
     const InterfaceSettings& controls = settings().controls;
+    const bool close_on_escape = !menu().capturing_hotkey() && key == VK_ESCAPE && menu().visible();
     if (!menu().capturing_hotkey() && key == controls.menu_hotkey)
-    {
-        menu().toggle();
-        return 0;
-    }
-
-    if (!menu().capturing_hotkey() && key == VK_ESCAPE && menu().visible())
     {
         menu().toggle();
         return 0;
@@ -160,6 +155,11 @@ LRESULT CALLBACK Hooks::wnd_proc(HWND window, UINT message, WPARAM wparam, LPARA
             handle_raw_mouse(reinterpret_cast<HRAWINPUT>(lparam));
         }
         ImGui_ImplWin32_WndProcHandler(window, message, wparam, lparam);
+        if (close_on_escape)
+        {
+            menu().toggle();
+            return 0;
+        }
         if (input_message(message))
             return 0;
     }
