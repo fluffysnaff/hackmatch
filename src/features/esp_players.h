@@ -101,6 +101,8 @@ class EspPlayers
     il2cpp::Object* local_ = nullptr;
     il2cpp::Object* camera_ = nullptr;
     float camera_fov_ = 0.0f;
+    int camera_pixel_width_ = 0;
+    int camera_pixel_height_ = 0;
 
     MethodInfo* get_transform_ = nullptr;
     MethodInfo* get_position_ = nullptr;
@@ -108,6 +110,8 @@ class EspPlayers
     MethodInfo* get_current_camera_ = nullptr;
     MethodInfo* world_to_screen_ = nullptr;
     MethodInfo* get_field_of_view_ = nullptr;
+    MethodInfo* get_pixel_width_ = nullptr;
+    MethodInfo* get_pixel_height_ = nullptr;
     MethodInfo* get_shared_material_ = nullptr;
     MethodInfo* object_equals_ = nullptr;
     il2cpp::Class* player_team_outline_class_ = nullptr;

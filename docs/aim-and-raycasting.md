@@ -40,6 +40,6 @@ Only the direction argument changes. Origins, distances, layer masks, trigger po
 
 ## FOV guide
 
-The on-screen aim circle uses the current local controller camera FOV after ADS and custom-FOV processing. It is not based on a fixed 90-degree assumption.
+The configured aim FOV describes a screen-space radius at a 90-degree reference camera FOV. Before target scoring, the effective world-space cone is scaled by the live local camera FOV (after ADS and custom-FOV processing), so zooming in narrows the angular cone and keeps the same on-screen aim area. The on-screen aim circle uses that same effective cone and current camera FOV, so its radius also stays constant in screen space. "Ignore field of view" still removes the angular bound entirely.
 
 The version-sensitive method locations used to install these hooks belong only in [`game_offsets.h`](../src/core/game_offsets.h). See [updating bindings](updating-bindings.md) before changing them.

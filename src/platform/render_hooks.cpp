@@ -107,9 +107,21 @@ HRESULT __stdcall Hooks::present_hook(IDXGISwapChain* swap_chain, UINT sync_inte
     return instance.present(swap_chain, sync_interval, flags);
 }
 
+void Hooks::backbuffer_size(int& width, int& height) const
+{
+    width = backbuffer_width_.load(std::memory_order_acquire);
+    height = backbuffer_height_.load(std::memory_order_acquire);
+}
+
 HRESULT Hooks::present(IDXGISwapChain* swap_chain, UINT sync_interval, UINT flags)
 {
     std::scoped_lock lock(render_mutex_);
+    DXGI_SWAP_CHAIN_DESC description{};
+    if (SUCCEEDED(swap_chain->GetDesc(&description)))
+    {
+        backbuffer_width_.store(static_cast<int>(description.BufferDesc.Width), std::memory_order_release);
+        backbuffer_height_.store(static_cast<int>(description.BufferDesc.Height), std::memory_order_release);
+    }
     if (!unload_.load(std::memory_order_acquire) && setup_menu(swap_chain))
     {
         update_display_affinity();

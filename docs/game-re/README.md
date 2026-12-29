@@ -1,6 +1,6 @@
 # Game reverse-engineering notes
 
-Hackmatch targets Redmatch 2 Steam build `27224601` on Windows x64. The [December update record](2026-12-15-binding-update.md) covers the current game files, changed bindings and outstanding in-game checks. The [September record](2026-09-22-binding-update.md) covers the previous target, `24496548`.
+Hackmatch targets Redmatch 2 Steam build `27728707` on Windows x64. The [current update record](2026-12-28-binding-update.md) covers the game files, changed bindings and outstanding in-game checks. Earlier records cover [27617449](2026-12-27-binding-update.md), [27224601](2026-12-15-binding-update.md), and [24496548](2026-09-22-binding-update.md).
 
 The full research workspace is ignored. If `reverse_docs/README.md` exists locally, use its contracts for historical context. Its addresses and calling conventions describe the July build. Read the current evidence in this order.
 

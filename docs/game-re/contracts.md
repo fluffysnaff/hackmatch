@@ -1,6 +1,6 @@
 # Source-used contracts
 
-The [current binding record](2026-12-15-binding-update.md) identifies the game files and the checks still needed in game. The [inventory](bindings.md) links each raw binding to the evidence for its use.
+The [current binding record](2026-12-28-binding-update.md) identifies the game files and the checks still needed in game. The [inventory](bindings.md) links each raw binding to the evidence for its use.
 
 ## Player lifecycle and movement
 

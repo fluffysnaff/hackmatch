@@ -53,6 +53,7 @@ class Gameplay
     std::atomic<il2cpp::Object*> target_player_{nullptr};
     std::atomic<il2cpp::Object*> locked_target_{nullptr};
     std::atomic<bool> locked_target_valid_{false};
+    std::atomic<float> rendered_fov_{0.0f};
     std::atomic<il2cpp::Object*> ready_local_{nullptr};
     MovementDiagnostics diagnostics_{};
     bool diagnostics_valid_ = false;

@@ -4,7 +4,7 @@ Thanks for helping improve Hackmatch. Small, focused changes are easier to revie
 
 ## Before opening a pull request
 
-1. Build with Visual Studio 2022 Build Tools, CMake, and Ninja:
+1. Build with Visual Studio 2022/2026 C++ Build Tools, CMake, and Ninja:
 
    ```bat
    scripts\build_release.bat

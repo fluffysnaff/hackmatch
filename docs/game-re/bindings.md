@@ -1,6 +1,6 @@
 # Production binding inventory
 
-[`game_offsets.h`](../../src/core/game_offsets.h) owns the build ID, method RVAs and field offsets. The [December update](2026-12-15-binding-update.md) records the changes and verification limits. These raw bindings require a matching installed build.
+[`game_offsets.h`](../../src/core/game_offsets.h) owns the build ID, method RVAs and field offsets. The [current update](2026-12-28-binding-update.md) records the changes and verification limits. These raw bindings require a matching installed build.
 
 ## Native methods
 

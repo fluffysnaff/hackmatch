@@ -21,7 +21,7 @@ If the game is not found automatically, provide the folder containing `Redmatch 
 install.bat "C:\Program Files (x86)\Steam\steamapps\common\Redmatch 2"
 ```
 
-Start Redmatch 2 and press `Insert` to open the menu.
+Start Redmatch 2 and press `Insert` to open the menu; press `Insert` or `Esc` to close it (`Esc` never opens the menu).
 
 ## What the Script Does
 
